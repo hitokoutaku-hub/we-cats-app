@@ -1539,7 +1539,7 @@ mark { background: #ffe58a; color: inherit; padding: 0 1px; border-radius: 3px; 
 <script>
 const SUPABASE_URL='https://kidxeqjovvakcqalblre.supabase.co';
 const SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtpZHhlcWpvdnZha2NxYWxibHJlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM4MjcxMjYsImV4cCI6MjA4OTQwMzEyNn0.YHz0cVTpwQi1zBAZyZuFImDJv2gKQo9HUyC8w86tgsI';
-const APP_VERSION='11/22';
+const APP_VERSION='11/29';
 // ─── ログイン中のトークン（サーバー側で照合する合言葉） ─────────
 let wcToken='';
 try{const s=JSON.parse(sessionStorage.getItem('wecats_session')||'null');if(s&&s.token)wcToken=s.token;}catch(e){}
@@ -4047,7 +4047,9 @@ function openEditPost(id){
       if(ph.visitors!==undefined)document.getElementById('reportVisitors').value=ph.visitors;
       if(ph.reviews!==undefined)document.getElementById('reportReviews').value=ph.reviews;
       if(ph.sales!==undefined)document.getElementById('reportSales').value=ph.sales;
-      if(ph.members!==undefined){const rm=document.getElementById('reportMembers');rm.value=ph.members;rm.dataset.manual='1';}
+      if(ph.members!==undefined){const rm=document.getElementById('reportMembers');rm.value=ph.members;rm.dataset.manual='1';
+        // 今日の日報だけは、編集で開いた時に台帳の最新人数へ数え直す（朝に0名で作って後から編集しても、古い数が残らないように）
+        if(ymd(new Date(post.created_at))===today()){delete rm.dataset.manual;fillNewMembers();}}
     }
   }
   photoBuf.board=post.photos?JSON.parse(post.photos||'[]'):[];renderPhotoPreview('board');
