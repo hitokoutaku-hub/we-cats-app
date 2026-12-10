@@ -1539,7 +1539,7 @@ mark { background: #ffe58a; color: inherit; padding: 0 1px; border-radius: 3px; 
 <script>
 const SUPABASE_URL='https://kidxeqjovvakcqalblre.supabase.co';
 const SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtpZHhlcWpvdnZha2NxYWxibHJlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM4MjcxMjYsImV4cCI6MjA4OTQwMzEyNn0.YHz0cVTpwQi1zBAZyZuFImDJv2gKQo9HUyC8w86tgsI';
-const APP_VERSION='11/29';
+const APP_VERSION='12/10';
 // ─── ログイン中のトークン（サーバー側で照合する合言葉） ─────────
 let wcToken='';
 try{const s=JSON.parse(sessionStorage.getItem('wecats_session')||'null');if(s&&s.token)wcToken=s.token;}catch(e){}
@@ -5342,8 +5342,8 @@ function renderTodos() {
   // 相談中
   h += '<div class="td-sec">💬 相談中</div>';
   h += consult.length ? consult.map(t => {
-    const extra = t.consult_reason === '内容が理解できない' && t.consult_note ? `<div class="td-meta">わからないところ：${tEsc(t.consult_note)}</div>`
-      : t.consult_reason === '複数で話し合いたい' && t.consult_with ? `<div class="td-meta">話し合いたい人：${tEsc(t.consult_with)}</div>` : '';
+    const extra = (t.consult_note ? `<div class="td-meta">${t.consult_reason === '内容が理解できない' ? 'わからないところ' : '相談の内容'}：${tEsc(t.consult_note)}</div>` : '')
+      + (t.consult_reason === '複数で話し合いたい' && t.consult_with ? `<div class="td-meta">話し合いたい人：${tEsc(t.consult_with)}</div>` : '');
     const by = t.consult_by || '';
     const action = own
       ? `<div class="td-meta">${tEsc(by)}さんの担当中：${todoLoadOf(by)}件</div><div class="td-row" style="margin-top:8px;gap:6px"><button class="td-btn main" onclick="openTodoAssign('${t.id}')">担当を決める</button><button class="td-btn" onclick="skipTodo('${t.id}')">やらない</button></div>`
@@ -5542,7 +5542,8 @@ function renderTodoAssign() {
   const a = todoForm.assignees;
   const others = a.filter(n => n !== userName);
   let h = `<h3>👤 担当を決める</h3><div style="font-size:14px;font-weight:700;margin-bottom:2px">${tEsc(t.title)}</div>
-    <div class="td-meta" style="margin-bottom:12px">${tEsc(t.proposed_by)}さんから${t.consult_reason ? `／相談：${tEsc(t.consult_reason)}` : ''}</div>
+    <div class="td-meta" style="margin-bottom:${t.consult_note ? '2px' : '12px'}">${tEsc(t.proposed_by)}さんから${t.consult_reason ? `／相談：${tEsc(t.consult_reason)}` : ''}</div>
+    ${t.consult_note ? `<div class="td-meta" style="margin-bottom:12px">相談の内容：${tEsc(t.consult_note)}</div>` : ''}
     <div class="form-group"><label class="form-label">誰がやる？${todoHasAssigneesCol ? '（複数選べます）' : ''}</label><div class="td-choices">${todoAssignChoicesHtml()}</div></div>`;
   if (others.length) h += `<div class="td-hint">🙋 ${tEsc(others.map(n => n + 'さん').join('・'))}のアプリに「頼まれごと」として届きます。誰か1人が「引き受ける」を押すとTODOに入ります。${others.some(n => todoTodayShift.includes(n)) ? '今日シフトに入っている人がいるので、ひとこと声もかけてみましょう。' : ''}</div>`;
   h += `<div class="form-group"><label class="form-label">期限</label><input type="date" class="form-input" id="tdF_due" value="${todoForm.due}"></div>`;
@@ -5582,13 +5583,17 @@ function renderTodoConsult() {
   let h = `<h3>💬 相談したい</h3><div style="font-size:14px;font-weight:700;margin-bottom:12px">${tEsc(t.title)}</div>
     <div class="form-group"><label class="form-label">理由</label><div class="td-choices">${TODO_REASONS.map(r => todoChoice('reason', r, r)).join('')}</div></div>`;
   if (todoForm.reason === '今は手が回らない') h += `<div class="td-hint">今持っている作業は ${todoLoadOf(userName)}件 です。オーナーにもこの数が伝わります。</div>`;
-  if (todoForm.reason === '内容が理解できない') h += `<div class="form-group"><label class="form-label">どこがわからない？（一言でOK）</label><input class="form-input" id="tdF_note" value="${tEsc(todoForm.note)}" placeholder="例：どこまでやればいいか"></div>`;
   if (todoForm.reason === '複数で話し合いたい') {
     const names = todoAllStaff().filter(n => n !== userName);
     h += `<div class="form-group"><label class="form-label">誰と話したい？</label><div class="td-choices">${names.map(n => todoChoice('withList', n, n + 'さん')).join('')}</div></div>
       <div class="td-meta" style="margin-bottom:8px">話し合いは直接集まって行います。</div>`;
   }
-  if (todoForm.reason) h += `<button class="modal-submit" style="background:#6d28d9" onclick="saveTodoConsult()">相談中にする</button>`;
+  if (todoForm.reason) {
+    const noteLabel = todoForm.reason === '内容が理解できない' ? 'どこがわからない？（一言でOK）' : '相談したいこと';
+    const notePh = todoForm.reason === '内容が理解できない' ? '例：どこまでやればいいか' : '相談したい内容を書いてください';
+    h += `<div class="form-group"><label class="form-label">${noteLabel}</label><textarea class="form-textarea" id="tdF_note" style="min-height:60px" placeholder="${notePh}">${tEsc(todoForm.note)}</textarea></div>`;
+    h += `<button class="modal-submit" style="background:#6d28d9" onclick="saveTodoConsult()">相談中にする</button>`;
+  }
   todoModal(h);
 }
 async function saveTodoConsult() {
@@ -5596,7 +5601,7 @@ async function saveTodoConsult() {
   const t = todoById(todoForm.id); if (!t) return;
   if (todoForm.reason === '複数で話し合いたい' && !todoForm.withList.length) { showToast('話したい人を選んでください'); return; }
   await todoUpdate(t, { status: 'consult', consult_by: userName, consult_reason: todoForm.reason,
-    consult_note: todoForm.reason === '内容が理解できない' ? todoForm.note.trim() : '',
+    consult_note: (todoForm.note || '').trim(),
     consult_with: todoForm.reason === '複数で話し合いたい' ? todoForm.withList.join('、') : '' });
   closeModal('todo'); showToast('相談中にしました');
 }
